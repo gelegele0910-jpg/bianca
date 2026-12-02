@@ -7,6 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>筱筠</title>
+<!-- 加到主畫面時的 App 設定與圖示（圖示是糰子；要換別隻請 Claude 重新產生 icon-*.png） -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="筱筠">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFF6EE">
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #fff; }
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
@@ -18,5 +25,8 @@
     src="https://script.google.com/macros/s/AKfycbxA62erE_uCrveK717JLLFpCw0t3MIQusrUfABjRpEOpNvEAyHtcDqu9UIrxMGaXcoyHw/exec"
     title="業務提醒"
     allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+  <script>
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+  </script>
 </body>
 </html>
