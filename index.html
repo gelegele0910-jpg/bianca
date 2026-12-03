@@ -6,26 +6,223 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>筱筠</title>
+<title>業務提醒</title>
 <!-- 加到主畫面時的 App 設定與圖示（圖示是糰子；要換別隻請 Claude 重新產生 icon-*.png） -->
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="筱筠">
+<meta name="apple-mobile-web-app-title" content="業務提醒">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#FFF6EE">
 <style>
-  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #fff; }
-  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  :root {
+    --bg: #FFF6EE; --card: #FFFFFF; --ink: #4A3F48; --muted: #8A7F88; --line: #EFE4DA;
+    --accent: #F08AA6; --accentDark: #D9668A; --soft: #FFE9EF; --mint: #E3F4EA; --mintInk: #3F7A57; --warn: #B4533F;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #2A2530; --card: #36303D; --ink: #F3ECF2; --muted: #B9AFBA; --line: #4A4251;
+      --soft: #4A3443; --mint: #2F4538; --mintInk: #A9DDBC; --warn: #F0A08F;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #2A2530; --card: #36303D; --ink: #F3ECF2; --muted: #B9AFBA; --line: #4A4251;
+    --soft: #4A3443; --mint: #2F4538; --mintInk: #A9DDBC; --warn: #F0A08F;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  /* 已設定好：整頁就是自己的業務提醒網頁 */
+  body.app { overflow: hidden; background: #fff; }
+  #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  /* 還沒設定：首頁 */
+  #setup { display: none; max-width: 720px; margin: 0 auto; padding: 28px 16px 48px; }
+  body.setup #setup { display: block; }
+  .hero { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .hero img { width: 76px; height: 76px; border-radius: 20px; flex-shrink: 0; }
+  .bubble { background: var(--card); border-radius: 18px; padding: 14px 18px; font-size: 16px; line-height: 1.55; box-shadow: 0 2px 0 var(--line); }
+  h1 { font-size: 24px; margin: 0 0 4px; font-weight: 700; }
+  .card { background: var(--card); border-radius: 22px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 0 var(--line); }
+  .card h2 { font-size: 17px; margin: 0 0 6px; }
+  .muted { color: var(--muted); }
+  p { line-height: 1.7; margin: 0 0 10px; }
+  details { border: 1.5px dashed var(--line); border-radius: 16px; padding: 4px 14px; margin: 12px 0; }
+  summary { cursor: pointer; font-weight: 700; color: var(--accentDark); padding: 10px 0; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▶ "; font-size: 13px; }
+  details[open] summary::before { content: "▼ "; }
+  .step { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .step:first-of-type { border-top: none; }
+  .num { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--accentDark); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .step .t { display: block; font-weight: 700; margin-bottom: 4px; }
+  .step ol, .step ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.75; }
+  .step .note { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 999px; padding: 12px 22px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none; background: var(--accent); color: #fff; box-shadow: 0 3px 0 var(--accentDark); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accentDark); }
+  .btn.wide { width: 100%; margin-top: 10px; }
+  .btn.ghost { background: transparent; color: var(--accentDark); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .btn.small { padding: 8px 14px; font-size: 14px; }
+  .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+  input[type=url] { width: 100%; font: inherit; font-size: 16px; padding: 13px 16px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
+  input[type=url]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .msg { font-size: 14px; margin-top: 8px; min-height: 1em; }
+  .msg.err { color: var(--warn); }
+  .ok { background: var(--mint); color: var(--mintInk); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.7; word-break: break-all; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  code { background: var(--soft); border-radius: 6px; padding: 1px 6px; font-size: 14px; }
+  .faq b { display: block; margin-top: 10px; }
+  .foot { text-align: center; font-size: 13px; margin-top: 24px; }
 </style>
 </head>
 <body>
-  <!-- 把業務提醒網頁放在這個頁面裡顯示，就不會出現 Google Apps Script 的提示橫條 -->
-  <iframe
-    src="https://script.google.com/macros/s/AKfycbxA62erE_uCrveK717JLLFpCw0t3MIQusrUfABjRpEOpNvEAyHtcDqu9UIrxMGaXcoyHw/exec"
-    title="業務提醒"
-    allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+  <!-- 首頁：還沒設定網址時顯示，或網址後面加 #setup 打開 -->
+  <main id="setup">
+    <div class="hero">
+      <img src="icon-192.png" alt="">
+      <div class="bubble"><h1>人事會計業務提醒</h1>每年的例行業務、公文期限、研習、人事異動，到期前自動提醒你。</div>
+    </div>
+
+    <section class="card" id="mine">
+      <h2>開始使用</h2>
+      <p class="muted">貼上你自己的網頁網址（<code>/exec</code> 結尾），之後打開這個網站就會直接進到你的畫面。</p>
+      <input type="url" id="url" placeholder="https://script.google.com/macros/s/……/exec" autocomplete="off" spellcheck="false">
+      <div class="msg" id="msg" role="status"></div>
+      <button type="button" class="btn wide" id="go">開始使用</button>
+      <div id="saved" style="display:none;margin-top:14px">
+        <div class="ok">這台裝置已經設定好了。<br>
+          <b>你的專屬連結</b>（在手機、別台電腦打開一次，就會記住你的網址）：<br><span id="mylink"></span></div>
+        <div class="row">
+          <button type="button" class="btn small ghost" id="copy">複製專屬連結</button>
+          <button type="button" class="btn small ghost" id="open">打開我的業務提醒</button>
+          <button type="button" class="btn small ghost" id="clear">清除這台裝置的設定</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>第一次使用？建立你自己的版本</h2>
+      <p class="muted">每個人都有一份自己的試算表，資料只存在你自己的 Google 雲端硬碟，別人看不到。</p>
+      <details id="steps">
+        <summary>設定步驟（約 5 分鐘）</summary>
+        <div class="step"><span class="num">1</span><div>
+          <span class="t">建立我的試算表</span>
+          按下面的按鈕，再按 Google 畫面上的「建立副本」，就會複製一份到你的雲端硬碟。
+          <div class="row"><a class="btn small" id="copyTpl" target="_blank" rel="noopener">建立我的試算表</a></div>
+          <div class="note" id="tplNote"></div>
+        </div></div>
+        <div class="step"><span class="num">2</span><div>
+          <span class="t">第一次設定</span>
+          在你的試算表上方，點「<b>業務提醒 → 第一次設定（新使用者）</b>」，按「是」。
+          <div class="note">選單要等幾秒才會出現。第一次會要求授權：選你的帳號 →「進階」→「前往…（不安全）」→「允許」。這是因為程式是你自己複製的，不是公開上架的 App。授權完如果沒有繼續，再點一次「第一次設定」。</div>
+        </div></div>
+        <div class="step"><span class="num">3</span><div>
+          <span class="t">部署成你自己的網頁</span>
+          <ol>
+            <li>試算表上方「擴充功能 → Apps Script」。</li>
+            <li>右上角藍色「部署」→「新增部署作業」。</li>
+            <li>「選取類型」旁的齒輪 ⚙ → 選「網頁應用程式」。</li>
+            <li>執行身分選「<b>我</b>」，誰可以存取選「<b>只有我自己</b>」。</li>
+            <li>按「部署」，畫面出現的網址（<code>/exec</code> 結尾）按「複製」。</li>
+          </ol>
+          <div class="note">第一次設定的最後也會跳出這些步驟。</div>
+        </div></div>
+        <div class="step"><span class="num">4</span><div>
+          <span class="t">回到這裡貼上網址</span>
+          把網址貼到上面的「開始使用」，按下去就完成了。
+          <div class="note">手機用 Chrome 打開這個網站，按右上角「⋮」→「安裝應用程式」或「加到主畫面」，就會變成一個 App。</div>
+        </div></div>
+      </details>
+      <details class="faq">
+        <summary>常見問題</summary>
+        <b>資料存在哪裡？別人看得到嗎？</b>
+        <p>存在你自己的 Google 試算表。網頁設定成「只有我自己」，只有用你的 Google 帳號登入才打得開，這個入口網站也看不到你的資料。</p>
+        <b>打開後一片空白，或一直要我登入？</b>
+        <p>先確認瀏覽器有登入你部署時用的 Google 帳號。iPhone 的 Safari 有時會擋，這時可以直接打開你自己的 <code>/exec</code> 網址使用。</p>
+        <b>要換網址或換帳號？</b>
+        <p>在網址後面加 <code>#setup</code> 打開這一頁，重新貼上新的網址就好。</p>
+        <b>需要改設定嗎？</b>
+        <p>進去後先到「設定」：把網站名稱改成你喜歡的名字、選你負責的業務類別、上下班時間、天氣地點和吉祥物。業務清單是範本，期限請以你們縣市當年的來文為準。</p>
+      </details>
+    </section>
+    <p class="foot muted">請不要把你的 <code>/exec</code> 網址或試算表分享給別人。</p>
+  </main>
+
   <script>
+    /* 分享版試算表的「建立副本」連結（在原作者的試算表用「業務提醒 → 建立分享版」產生） */
+    var TEMPLATE_COPY = '';
+
+    var KEY = 'bizAppUrl';
+    var RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[^\/\s]+|macros)\/s\/[A-Za-z0-9_-]+\/exec$/;
+    function $(id) { return document.getElementById(id); }
+    function getUrl() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+    function setUrl(u) { try { if (u) localStorage.setItem(KEY, u); else localStorage.removeItem(KEY); return true; } catch (e) { return false; } }
+    function clean(u) { return String(u || '').trim().replace(/[?#].*$/, '').replace(/\/(dev|exec\/?)$/, '/exec'); }
+    function base() { return location.origin + location.pathname; }
+    function myLink(u) { return base() + '#u=' + encodeURIComponent(u); }
+
+    /* 打開自己的業務提醒（整頁嵌進來，上方不會有 Google 的提示橫條） */
+    function openApp(u) {
+      document.body.className = 'app';
+      var f = $('app');
+      if (!f) {
+        f = document.createElement('iframe');
+        f.id = 'app'; f.title = '業務提醒';
+        f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+        document.body.appendChild(f);
+      }
+      f.src = u;
+    }
+
+    function showSetup() {
+      document.body.className = 'setup';
+      var f = $('app'); if (f) f.remove();
+      var u = getUrl();
+      $('url').value = u;
+      $('saved').style.display = u ? 'block' : 'none';
+      if (u) $('mylink').textContent = myLink(u);
+      if (!u) $('steps').open = true;
+      if (TEMPLATE_COPY) { $('copyTpl').href = TEMPLATE_COPY; $('tplNote').textContent = ''; }
+      else { $('copyTpl').setAttribute('aria-disabled', 'true'); $('tplNote').textContent = '範本還在準備中，請向分享這個網站給你的人索取試算表連結。'; }
+    }
+
+    function route() {
+      var h = location.hash;
+      if (h.indexOf('#u=') === 0) { // 專屬連結：記住網址
+        var u = clean(decodeURIComponent(h.slice(3)));
+        if (RE.test(u)) {
+          if (setUrl(u)) history.replaceState(null, '', base());
+          openApp(u); return;
+        }
+      }
+      if (h === '#setup') { showSetup(); return; }
+      var saved = getUrl();
+      if (saved) openApp(saved); else showSetup();
+    }
+
+    $('go').onclick = function () {
+      var u = clean($('url').value), m = $('msg');
+      m.className = 'msg';
+      if (!u) { m.className = 'msg err'; m.textContent = '請先貼上網址'; return; }
+      if (!RE.test(u)) { m.className = 'msg err'; m.textContent = '這好像不是部署後的網頁網址。應該是 https://script.google.com/ 開頭、/exec 結尾。'; return; }
+      if (!setUrl(u)) { location.href = myLink(u); return; } // 這台裝置不能存：改用專屬連結打開
+      history.replaceState(null, '', base());
+      openApp(u);
+    };
+    $('url').onkeydown = function (e) { if (e.key === 'Enter') $('go').click(); };
+    $('copy').onclick = function () {
+      var t = $('mylink').textContent, b = this;
+      var done = function () { b.textContent = '已複製'; setTimeout(function () { b.textContent = '複製專屬連結'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { prompt('複製這個連結：', t); });
+      else prompt('複製這個連結：', t);
+    };
+    $('open').onclick = function () { var u = getUrl(); if (u) { history.replaceState(null, '', base()); openApp(u); } };
+    $('clear').onclick = function () {
+      if (!confirm('要清除這台裝置記住的網址嗎？（你的試算表和資料不會受影響）')) return;
+      setUrl(''); showSetup(); $('msg').textContent = '已清除。';
+    };
+    window.addEventListener('hashchange', route);
+    route();
+
     if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
   </script>
 </body>
